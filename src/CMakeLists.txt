@@ -1,6 +1,23 @@
 qt_add_executable(quickshell main.cpp)
 
-install(TARGETS quickshell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+if (APPLE)
+	# Installed as Quickshell.app, so macOS has one stable identity to grant permissions to
+	# (and the bundle to reveal in System Settings). bin/quickshell and bin/qs point into it.
+	set(QS_APP_DIR "Applications/Quickshell.app/Contents")
+	install(TARGETS quickshell RUNTIME DESTINATION ${QS_APP_DIR}/MacOS)
+	install(FILES ${CMAKE_BINARY_DIR}/Info.plist DESTINATION ${QS_APP_DIR})
+	install(FILES ${CMAKE_SOURCE_DIR}/assets/macos/PkgInfo DESTINATION ${QS_APP_DIR})
+	install(FILES ${CMAKE_SOURCE_DIR}/assets/macos/quickshell.icns DESTINATION ${QS_APP_DIR}/Resources)
+	install(CODE "
+		file(MAKE_DIRECTORY \$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR})
+		execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink
+			../${QS_APP_DIR}/MacOS/quickshell
+			\$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR}/quickshell
+		)
+	")
+else()
+	install(TARGETS quickshell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
 
 if (APPLE)
 	# Privacy-sensitive APIs (Bluetooth, Location) terminate processes without usage

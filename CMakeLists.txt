@@ -174,6 +174,18 @@ install(CODE "
 	)
 ")
 
+if (APPLE AND QS_CODESIGN_IDENTITY)
+	# Seals the finished bundle, after everything has been copied into it.
+	install(CODE "
+		execute_process(
+			COMMAND codesign --force --sign \"${QS_CODESIGN_IDENTITY}\" --identifier org.quickshell
+				\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/Applications/Quickshell.app
+			COMMAND_ERROR_IS_FATAL ANY
+		)
+	")
+endif()
+
+if (NOT APPLE)
 install(
 	FILES ${CMAKE_SOURCE_DIR}/assets/org.quickshell.desktop
 	DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
@@ -184,3 +196,4 @@ install(
 	DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 	RENAME org.quickshell.svg
 )
+endif()

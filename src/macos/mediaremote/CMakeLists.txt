@@ -11,4 +11,4 @@ target_compile_options(quickshell-mediaremote PRIVATE -fobjc-arc)
 target_link_libraries(quickshell-mediaremote PRIVATE "-framework Foundation" "-framework AppKit")
 add_dependencies(quickshell quickshell-mediaremote)
 
-install(TARGETS quickshell-mediaremote LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/quickshell)
+install(TARGETS quickshell-mediaremote LIBRARY DESTINATION "Applications/Quickshell.app/Contents/Frameworks")
