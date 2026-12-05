@@ -70,6 +70,11 @@ public:
 
 	static ProxyWindowBase* forObject(QObject* obj);
 
+	// Applies an input-only mask to a window. Platforms where QWindow::setMask also clips
+	// rendering (macOS) install a handler; it returns false to fall back to QWindow::setMask.
+	using InputMaskHandler = bool (*)(QWindow* window, const QRegion& region, bool masked);
+	static void setInputMaskHandler(InputMaskHandler handler);
+
 	ProxyWindowBase(ProxyWindowBase&) = delete;
 	ProxyWindowBase(ProxyWindowBase&&) = delete;
 	void operator=(ProxyWindowBase&) = delete;

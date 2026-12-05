@@ -9,6 +9,8 @@
 #include <qtenvironmentvariables.h>
 
 #include "../core/plugin.hpp"
+#include "../window/proxywindow.hpp"
+#include "inputmask.hpp"
 #include "panel_window.hpp"
 
 namespace {
@@ -46,6 +48,8 @@ class MacosPlugin: public QsEnginePlugin {
 		if (!qEnvironmentVariableIntValue("QS_MACOS_DOCK_ICON")) {
 			[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 		}
+
+		ProxyWindowBase::setInputMaskHandler(&qs::macos::applyInputMask);
 
 		static WindowRaiser raiser;
 		QGuiApplication::instance()->installEventFilter(&raiser);

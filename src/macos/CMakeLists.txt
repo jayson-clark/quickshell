@@ -2,6 +2,7 @@ qt_add_library(quickshell-macos STATIC
 	apps.mm
 	audio.mm
 	bluetooth.mm
+	inputmask.mm
 	lock.mm
 	nativewindow.mm
 	panel_window.mm
