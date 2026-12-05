@@ -14,6 +14,7 @@ headers = [
 	"notifications.hpp",
 	"tray.hpp",
 	"lock.hpp",
+	"session.hpp",
 ]
 -----
 Integration with macOS.
@@ -36,6 +37,7 @@ window options (@@MacPanel), and for system services:
 | @@MacNotifications | notifications delivered to Notification Center | full disk access |
 | @@MacSystemTray | menu bar extras | accessibility |
 | @@MacSessionLock | lock screen cover | |
+| @@MacSession | system lock screen: lock now, lock state | |
 
 Quickshell.Networking, DesktopEntries (from application bundles) and
 Quickshell.Services.Pam also work on macOS.

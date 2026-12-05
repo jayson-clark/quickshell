@@ -14,6 +14,7 @@ qt_add_library(quickshell-macos STATIC
 	permissions.mm
 	power.mm
 	screen.mm
+	session.mm
 	shortcut.mm
 	stats.mm
 	tray.mm
