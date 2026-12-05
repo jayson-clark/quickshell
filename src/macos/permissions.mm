@@ -5,16 +5,14 @@
 #include <AppKit/AppKit.h>
 #include <ApplicationServices/ApplicationServices.h>
 #include <CoreGraphics/CoreGraphics.h>
-#include <qdir.h>
 
 namespace qs::macos {
 
 namespace {
 
 bool hasFullDiskAccess() {
-	// The TCC database is only readable with Full Disk Access.
-	auto path = QDir::homePath() + "/Library/Application Support/com.apple.TCC/TCC.db";
-	auto fd = open(path.toLocal8Bit().constData(), O_RDONLY | O_CLOEXEC);
+	// The system privacy database always exists and is only readable with Full Disk Access.
+	auto fd = open("/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY | O_CLOEXEC);
 	if (fd == -1) return false;
 	close(fd);
 	return true;
