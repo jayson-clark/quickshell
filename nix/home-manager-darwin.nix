@@ -90,6 +90,13 @@ in
       '';
     };
 
+    environment = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = { };
+      example = { QS_ICON_THEME = "Papirus"; };
+      description = "Extra environment variables for the Quickshell agent.";
+    };
+
     signingIdentity = lib.mkOption {
       type = lib.types.str;
       default = "Quickshell Local Signing";
@@ -115,7 +122,23 @@ in
           [ "${app}/Contents/MacOS/quickshell" ]
           ++ lib.optionals (cfg.config != null) [ "--config" cfg.config ]
           ++ [ "--no-duplicate" ];
-        EnvironmentVariables = cfg.package.environment;
+        EnvironmentVariables = {
+          # launchd starts agents with almost nothing on the PATH; configurations run tools.
+          PATH = lib.concatStringsSep ":" [
+            "${config.home.homeDirectory}/.local/bin"
+            "/etc/profiles/per-user/${config.home.username}/bin"
+            "/run/current-system/sw/bin"
+            "/nix/var/nix/profiles/default/bin"
+            "/opt/homebrew/bin"
+            "/usr/local/bin"
+            "/usr/bin"
+            "/bin"
+            "/usr/sbin"
+            "/sbin"
+          ];
+        }
+        // cfg.package.environment
+        // cfg.environment;
         RunAtLoad = true;
         KeepAlive = {
           Crashed = true;
