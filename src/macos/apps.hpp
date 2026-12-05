@@ -85,8 +85,6 @@ class MacApps: public QObject {
 	QML_SINGLETON;
 
 public:
-	explicit MacApps(QObject* parent = nullptr);
-
 	static MacApps* instance();
 
 	[[nodiscard]] ObjectModel<MacApp>* running() { return &this->mRunning; }
@@ -103,6 +101,9 @@ signals:
 	void frontmostChanged();
 
 private:
+	// Private, so QML uses create() rather than making its own instance per engine.
+	explicit MacApps(QObject* parent = nullptr);
+
 	void sync();
 	void updateFrontmost();
 
