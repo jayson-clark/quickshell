@@ -11,6 +11,7 @@ qt_add_library(quickshell-macos STATIC
 	power.mm
 	screen.mm
 	shortcut.mm
+	tray.mm
 	windows.mm
 )
 
