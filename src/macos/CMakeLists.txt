@@ -1,9 +1,13 @@
+enable_language(OBJC)
+add_subdirectory(mediaremote)
+
 qt_add_library(quickshell-macos STATIC
 	apps.mm
 	audio.mm
 	bluetooth.mm
 	inputmask.mm
 	lock.mm
+	media.mm
 	nativewindow.mm
 	notifications.mm
 	panel_window.mm
