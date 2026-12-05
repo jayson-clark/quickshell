@@ -8,7 +8,9 @@
 
 #include "../core/doc.hpp"
 #include "enums.hpp"
+#ifdef QS_NETWORK_NM
 #include "nm/settings.hpp"
+#endif
 
 namespace qs::network {
 class NetworkDevice;
@@ -31,7 +33,9 @@ class Network: public QObject {
 	/// A list of NetworkManager connection settings profiles for this network.
 	///
 	/// > [!WARNING] Only valid for the NetworkManager backend. 
+#ifdef QS_NETWORK_NM
 	Q_PROPERTY(QList<qs::network::NMSettings*> nmSettings READ default NOTIFY nmSettingsChanged BINDABLE bindableNmSettings);
+#endif
 	/// True if the network is connected.
 	Q_PROPERTY(bool connected READ default NOTIFY connectedChanged BINDABLE bindableConnected);
 	/// True if the wifi network has known connection settings saved.
@@ -53,21 +57,27 @@ public:
 	/// Attempt to connect to the network with a specific @@nmSettings entry.
 	///
 	/// > [!WARNING] Only valid for the NetworkManager backend.
+#ifdef QS_NETWORK_NM
 	Q_INVOKABLE void connectWithSettings(qs::network::NMSettings* settings);
+#endif
 	/// Disconnect from the network.
 	Q_INVOKABLE void disconnect();
 	/// Forget all connection settings for this network.
 	Q_INVOKABLE void forget();
 
+#ifdef QS_NETWORK_NM
 	void settingsAdded(NMSettings* settings);
 	void settingsRemoved(NMSettings* settings);
+#endif
 
 	// clang-format off
 	[[nodiscard]] QString name() const { return this->bName; }
 	[[nodiscard]] QBindable<QString> bindableName() { return &this->bName; }
 	[[nodiscard]] NetworkDevice* device() const { return this->mDevice; }
- 	[[nodiscard]] const QList<NMSettings*>& nmSettings() const { return this->bNmSettings; }
+#ifdef QS_NETWORK_NM
+	[[nodiscard]] const QList<NMSettings*>& nmSettings() const { return this->bNmSettings; }
 	QBindable<QList<NMSettings*>> bindableNmSettings() const { return &this->bNmSettings; }
+#endif
 	QBindable<bool> bindableConnected() { return &this->bConnected; }
 	QBindable<bool> bindableKnown() { return &this->bKnown; }
 	[[nodiscard]] ConnectionState::Enum state() const { return this->bState; }
@@ -86,7 +96,9 @@ signals:
 	void stateChangingChanged();
 	void nmSettingsChanged();
 	QSDOC_HIDE void requestConnect();
+#ifdef QS_NETWORK_NM
 	QSDOC_HIDE void requestConnectWithSettings(qs::network::NMSettings* settings);
+#endif
 	QSDOC_HIDE void requestDisconnect();
 	QSDOC_HIDE void requestForget();
 
@@ -97,7 +109,9 @@ protected:
 	Q_OBJECT_BINDABLE_PROPERTY(Network, bool, bKnown, &Network::knownChanged);
 	Q_OBJECT_BINDABLE_PROPERTY(Network, ConnectionState::Enum, bState, &Network::stateChanged);
 	Q_OBJECT_BINDABLE_PROPERTY(Network, bool, bStateChanging, &Network::stateChangingChanged);
+#ifdef QS_NETWORK_NM
 	Q_OBJECT_BINDABLE_PROPERTY(Network, QList<NMSettings*>, bNmSettings, &Network::nmSettingsChanged);
+#endif
 	// clang-format on
 
 private:
