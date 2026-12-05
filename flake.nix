@@ -8,9 +8,12 @@
 
     forEachSystem = fn:
       nixpkgs.lib.genAttrs
-        nixpkgs.lib.platforms.linux
+        (nixpkgs.lib.platforms.linux ++ [ "aarch64-darwin" "x86_64-darwin" ])
         (system: fn system (overlayPkgs nixpkgs.legacyPackages.${system}));
   in {
+    # Runs Quickshell at login on macOS. Use from home-manager (also inside nix-darwin).
+    homeManagerModules.darwin = import ./nix/home-manager-darwin.nix self;
+
     overlays.default = import ./overlay.nix {
       rev = self.rev or self.dirtyRev;
     };
