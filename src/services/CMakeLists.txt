@@ -12,6 +12,7 @@ endif()
 
 if (SERVICE_PAM)
 	add_subdirectory(pam)
+	target_compile_definitions(quickshell PRIVATE QS_SERVICE_PAM)
 endif()
 
 if (SERVICE_POLKIT)

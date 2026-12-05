@@ -14,6 +14,16 @@
 #endif
 #include <security/pam_appl.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <climits>
+#include <cstring>
+
+#include <mach-o/dyld.h>
+#include <qscopeguard.h>
+#include <spawn.h>
+
+extern char** environ; // NOLINT
+#endif
 
 #include "conversation.hpp"
 #include "ipc.hpp"
@@ -36,6 +46,56 @@ pid_t PamConversation::createSubprocess(
 	auto* configF = strdup(config.toStdString().c_str());       // NOLINT (include)
 	auto* userF = strdup(user.toStdString().c_str());           // NOLINT (include)
 	auto log = logPam().isDebugEnabled();
+
+#ifdef __APPLE__
+	// The system PAM modules use Objective-C and XPC, which crash in a forked child of a
+	// multithreaded process. Start a fresh copy of quickshell as the helper instead.
+	{
+		auto guard = qScopeGuard([&] {
+			free(configDirF); // NOLINT
+			free(configF);    // NOLINT
+			free(userF);      // NOLINT
+		});
+
+		std::array<char, PATH_MAX> exe {};
+		uint32_t exeSize = exe.size();
+		if (_NSGetExecutablePath(exe.data(), &exeSize) != 0) return -1;
+
+		posix_spawn_file_actions_t actions = nullptr;
+		posix_spawn_file_actions_init(&actions);
+		posix_spawn_file_actions_adddup2(&actions, toSubprocess[0], PAM_HELPER_FD_IN);
+		posix_spawn_file_actions_adddup2(&actions, fromSubprocess[1], PAM_HELPER_FD_OUT);
+
+		auto logArg = std::string(log ? "1" : "0");
+		std::array<char*, 7> args = {
+		    exe.data(),
+		    const_cast<char*>(PAM_HELPER_FLAG), // NOLINT
+		    logArg.data(),
+		    configDirF,
+		    configF,
+		    userF,
+		    nullptr,
+		};
+
+		pid_t pid = 0;
+		auto err = posix_spawn(&pid, exe.data(), &actions, nullptr, args.data(), environ);
+		posix_spawn_file_actions_destroy(&actions);
+
+		close(toSubprocess[0]);
+		close(fromSubprocess[1]);
+
+		if (err != 0) {
+			close(toSubprocess[1]);
+			close(fromSubprocess[0]);
+			qCDebug(logPam) << "Failed to spawn pam helper:" << strerror(err);
+			return 0;
+		}
+
+		pipes->fdIn = fromSubprocess[0];
+		pipes->fdOut = toSubprocess[1];
+		return pid;
+	}
+#endif
 
 	auto pid = fork();
 
@@ -204,3 +264,18 @@ fail:
 	free(responses); // NOLINT
 	_exit(1);
 }
+
+#ifdef __APPLE__
+int pamHelperMain(int argc, char** argv) {
+	// argv: <exe> <flag> <log> <configDir> <config> <user>
+	if (argc != 6) return 1;
+
+	{
+		auto subprocess = PamSubprocess(argv[2][0] == '1', PAM_HELPER_FD_IN, PAM_HELPER_FD_OUT);
+		auto code = subprocess.exec(argv[3], argv[4], argv[5]);
+		subprocess.sendCode(code);
+	}
+
+	return 0;
+}
+#endif
