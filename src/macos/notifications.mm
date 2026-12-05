@@ -31,7 +31,7 @@ AppInfo appInfo(const QString& bundleId) {
 	static QHash<QString, AppInfo> cache; // NOLINT
 	if (auto it = cache.find(bundleId); it != cache.end()) return *it;
 
-	auto info = AppInfo {.name = bundleId};
+	auto info = AppInfo {.name = bundleId, .path = QString()};
 	if (auto* url = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:bundleId.toNSString()]) {
 		info.path = QString::fromNSString(url.path);
 		auto name = QString::fromNSString([NSFileManager.defaultManager displayNameAtPath:url.path]);
