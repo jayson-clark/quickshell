@@ -1,6 +1,9 @@
 qt_add_library(quickshell-macos STATIC
 	nativewindow.mm
 	panel_window.mm
+	permissions.mm
+	screen.mm
+	shortcut.mm
 )
 
 qt_add_qml_module(quickshell-macos
@@ -17,6 +20,8 @@ add_library(quickshell-macos-init OBJECT init.mm)
 
 set(QS_MACOS_FRAMEWORKS
 	"-framework AppKit"
+	"-framework ApplicationServices"
+	"-framework Carbon"
 	"-framework CoreGraphics"
 )
 
