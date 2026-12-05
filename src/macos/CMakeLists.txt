@@ -5,6 +5,7 @@ qt_add_library(quickshell-macos STATIC
 	inputmask.mm
 	lock.mm
 	nativewindow.mm
+	notifications.mm
 	panel_window.mm
 	permissions.mm
 	power.mm
@@ -34,6 +35,7 @@ set(QS_MACOS_FRAMEWORKS
 	"-framework CoreGraphics"
 	"-framework IOBluetooth"
 	"-framework IOKit"
+	sqlite3
 )
 
 target_compile_options(quickshell-macos PRIVATE -fobjc-arc)
