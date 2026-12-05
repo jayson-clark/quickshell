@@ -1,6 +1,7 @@
 qt_add_library(quickshell-macos STATIC
 	apps.mm
 	audio.mm
+	bluetooth.mm
 	nativewindow.mm
 	panel_window.mm
 	permissions.mm
@@ -29,6 +30,7 @@ set(QS_MACOS_FRAMEWORKS
 	"-framework Carbon"
 	"-framework CoreAudio"
 	"-framework CoreGraphics"
+	"-framework IOBluetooth"
 	"-framework IOKit"
 )
 
