@@ -1,8 +1,10 @@
 qt_add_library(quickshell-macos STATIC
 	apps.mm
+	audio.mm
 	nativewindow.mm
 	panel_window.mm
 	permissions.mm
+	power.mm
 	screen.mm
 	shortcut.mm
 	windows.mm
@@ -23,8 +25,11 @@ add_library(quickshell-macos-init OBJECT init.mm)
 set(QS_MACOS_FRAMEWORKS
 	"-framework AppKit"
 	"-framework ApplicationServices"
+	"-framework AudioToolbox"
 	"-framework Carbon"
+	"-framework CoreAudio"
 	"-framework CoreGraphics"
+	"-framework IOKit"
 )
 
 target_compile_options(quickshell-macos PRIVATE -fobjc-arc)
