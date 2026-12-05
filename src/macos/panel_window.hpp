@@ -29,7 +29,7 @@ QML_ELEMENT;
 enum Enum : quint8 {
 	/// On the desktop, below desktop icons and every window.
 	Background = 0,
-	/// Above the desktop, below normal windows.
+	/// Above the desktop, its icons and widgets; below normal windows.
 	Bottom = 1,
 	/// Above normal windows, below the menu bar.
 	Top = 2,

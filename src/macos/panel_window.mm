@@ -27,7 +27,8 @@ NSWindow* nativeWindow(QWindow* window) {
 NSWindowLevel levelFor(MacPanelLayer::Enum layer) {
 	switch (layer) {
 	case MacPanelLayer::Background: return CGWindowLevelForKey(kCGDesktopWindowLevelKey);
-	case MacPanelLayer::Bottom: return CGWindowLevelForKey(kCGDesktopIconWindowLevelKey) + 1;
+	// Just below normal windows, so above desktop icons and widgets whatever level they use.
+	case MacPanelLayer::Bottom: return NSNormalWindowLevel - 1;
 	case MacPanelLayer::Top: return NSFloatingWindowLevel;
 	case MacPanelLayer::Overlay: return NSScreenSaverWindowLevel;
 	}
