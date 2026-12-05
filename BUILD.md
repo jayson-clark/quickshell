@@ -255,3 +255,54 @@ $ cmake --build build
 ```sh
 $ cmake --install build
 ```
+
+## macOS
+
+Quickshell builds on macOS 13 or newer with the Linux specific backends disabled.
+macOS integration lives in the `Quickshell.Macos` module (`src/macos`), which is enabled
+automatically on Apple platforms.
+
+With Homebrew:
+
+```sh
+brew install qt cmake ninja cli11 pkg-config spirv-tools
+cmake -GNinja -B build \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_PREFIX_PATH="$(brew --prefix qt)" \
+  -DUSE_JEMALLOC=OFF -DCRASH_HANDLER=OFF \
+  -DWAYLAND=OFF -DX11=OFF -DI3=OFF \
+  -DSERVICE_STATUS_NOTIFIER=OFF -DSERVICE_PIPEWIRE=OFF -DSERVICE_MPRIS=OFF \
+  -DSERVICE_POLKIT=OFF -DSERVICE_GREETD=OFF -DSERVICE_UPOWER=OFF \
+  -DSERVICE_NOTIFICATIONS=OFF -DBLUETOOTH=OFF
+cmake --build build
+cmake --install build --prefix ~/.local
+```
+
+This installs `Quickshell.app` under `<prefix>/Applications` and links `quickshell` and
+`qs` into `<prefix>/bin`.
+
+With Nix, `nix build .#quickshell` builds the same app. The flake's
+`homeManagerModules.darwin` installs it into `~/Applications`, signs it with a stable local
+identity and starts it at login:
+
+```nix
+services.quickshell = {
+  enable = true;
+  config = "bar"; # ~/.config/quickshell/bar
+};
+```
+
+### Code signing
+
+macOS keys privacy permissions (accessibility, screen recording, …) on the code signature.
+The build signs the executable ad-hoc with the identifier `org.quickshell`
+(`-DQS_CODESIGN_IDENTITY`, `""` to skip). An ad-hoc signature changes with every build, so
+macOS asks again after each rebuild; sign with a stable identity to avoid that, as the
+home-manager module does.
+
+### Now Playing
+
+Since macOS 15.4 only Apple signed programs can read Now Playing. `MacMedia` runs the
+small `libquickshell-mediaremote.dylib` helper inside `/usr/bin/perl` to relay it. The
+helper is installed in `Quickshell.app/Contents/Frameworks`; `QS_MEDIAREMOTE_HELPER`
+overrides its location.
