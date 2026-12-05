@@ -1,4 +1,6 @@
 #include "paths.hpp"
+#include <array>
+#include <climits>
 #include <cerrno>
 #include <cstdio>
 #include <tuple>
@@ -64,7 +66,19 @@ QDir* QsPaths::baseRunDir() {
 	if (this->baseRunState == DirState::Unknown) {
 		auto runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
 		if (runtimeDir.isEmpty()) {
+#ifdef __APPLE__
+			// The per-user private temp dir is macOS's equivalent of XDG_RUNTIME_DIR:
+			// owned by the user, mode 0700, and cleared on reboot. It is also short enough
+			// to keep socket paths under the 104 byte sun_path limit.
+			std::array<char, PATH_MAX> buf {};
+			if (confstr(_CS_DARWIN_USER_TEMP_DIR, buf.data(), buf.size()) != 0) {
+				runtimeDir = QDir::cleanPath(QString::fromLocal8Bit(buf.data()));
+			} else {
+				runtimeDir = QDir::tempPath();
+			}
+#else
 			runtimeDir = QString("/run/user/%1").arg(getuid());
+#endif
 			qCInfo(logPaths) << "XDG_RUNTIME_DIR was not set, defaulting to" << runtimeDir;
 		}
 

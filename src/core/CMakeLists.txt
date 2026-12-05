@@ -1,4 +1,3 @@
-pkg_check_modules(libdrm REQUIRED IMPORTED_TARGET libdrm)
 qt_add_library(quickshell-core STATIC
 	plugin.cpp
 	shell.cpp
@@ -55,7 +54,14 @@ qt_add_qml_module(quickshell-core
 
 install_qml_module(quickshell-core)
 
-target_link_libraries(quickshell-core PRIVATE Qt::Quick Qt::QuickPrivate Qt::Widgets quickshell-build PkgConfig::libdrm)
+target_link_libraries(quickshell-core PRIVATE Qt::Quick Qt::QuickPrivate Qt::Widgets quickshell-build)
+
+# libdrm is only used for GPU info in debug output, and does not exist on macOS.
+if (NOT APPLE)
+	pkg_check_modules(libdrm REQUIRED IMPORTED_TARGET libdrm)
+	target_link_libraries(quickshell-core PRIVATE PkgConfig::libdrm)
+	target_compile_definitions(quickshell-core PRIVATE QS_HAVE_LIBDRM)
+endif()
 
 qs_module_pch(quickshell-core SET large)
 

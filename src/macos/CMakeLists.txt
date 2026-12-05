@@ -1,0 +1,29 @@
+qt_add_library(quickshell-macos STATIC
+	nativewindow.mm
+	panel_window.mm
+)
+
+qt_add_qml_module(quickshell-macos
+	URI Quickshell.Macos
+	VERSION 0.1
+	DEPENDENCIES QtQuick
+)
+
+qs_add_module_deps_light(quickshell-macos quickshell-core quickshell-window)
+
+install_qml_module(quickshell-macos)
+
+add_library(quickshell-macos-init OBJECT init.mm)
+
+set(QS_MACOS_FRAMEWORKS
+	"-framework AppKit"
+	"-framework CoreGraphics"
+)
+
+target_compile_options(quickshell-macos PRIVATE -fobjc-arc)
+target_compile_options(quickshell-macos-init PRIVATE -fobjc-arc)
+
+target_link_libraries(quickshell-macos PRIVATE Qt::Quick Qt::QuickPrivate ${QS_MACOS_FRAMEWORKS})
+target_link_libraries(quickshell-macos-init PRIVATE Qt::Quick Qt::Qml ${QS_MACOS_FRAMEWORKS})
+
+target_link_libraries(quickshell PRIVATE quickshell-macosplugin quickshell-macos-init)

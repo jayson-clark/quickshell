@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
 project(quickshell VERSION "0.3.2" LANGUAGES CXX C)
 
+if (APPLE)
+	enable_language(OBJCXX)
+	set(CMAKE_OBJCXX_STANDARD 20)
+endif()
+
 set(UNRELEASED_FEATURES)
 
 set(QT_MIN_VERSION "6.6.0")
@@ -69,6 +74,7 @@ boption(SCREENCOPY_ICC "    Image Copy Capture" ON REQUIRES WAYLAND)
 boption(SCREENCOPY_WLR "    Wlroots Screencopy" ON REQUIRES WAYLAND)
 boption(SCREENCOPY_HYPRLAND_TOPLEVEL "    Hyprland Toplevel Export" ON REQUIRES WAYLAND)
 boption(X11 "X11" ON)
+boption(MACOS "macOS" ${APPLE})
 boption(I3 "I3/Sway" ON)
 boption(I3_IPC "  I3/Sway IPC" ON REQUIRES I3)
 boption(SERVICE_STATUS_NOTIFIER "System Tray" ON)
@@ -115,6 +121,8 @@ set(QT_PRIVDEPS QuickPrivate)
 
 include(cmake/pch.cmake)
 
+find_package(PkgConfig REQUIRED)
+
 if (BUILD_TESTING)
 	enable_testing()
 	add_definitions(-DQS_TEST)
@@ -154,7 +162,6 @@ set(QT_QML_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml_modules)
 add_subdirectory(src)
 
 if (USE_JEMALLOC)
-	find_package(PkgConfig REQUIRED)
 	# IMPORTED_TARGET not working for some reason
 	pkg_check_modules(JEMALLOC REQUIRED jemalloc)
 	target_link_libraries(quickshell PRIVATE ${JEMALLOC_LIBRARIES})

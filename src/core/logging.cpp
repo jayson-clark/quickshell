@@ -32,8 +32,11 @@
 #include <sys/sendfile.h>
 #include <sys/types.h>
 #endif
-#ifdef __FreeBSD__
 #include <unistd.h>
+#ifdef __APPLE__
+#include <cstdlib>
+
+#include <qdir.h>
 #endif
 
 #include "instanceinfo.hpp"
@@ -51,6 +54,22 @@ using namespace qt_logging_registry;
 QS_LOGGING_CATEGORY(logLogging, "quickshell.logging", QtWarningMsg);
 
 namespace {
+// An anonymous, in-memory-backed file descriptor.
+// macOS has no memfd_create, so an unlinked temporary file stands in for one.
+int createAnonFd(const char* name) {
+#ifdef __APPLE__
+	auto path = QDir::tempPath().toLocal8Bit() + "/" + name + ".XXXXXX";
+	auto fd = mkstemp(path.data());
+	if (fd != -1) {
+		unlink(path.constData());
+		fcntl(fd, F_SETFD, FD_CLOEXEC);
+	}
+	return fd;
+#else
+	return memfd_create(name, 0);
+#endif
+}
+
 bool copyFileData(int sourceFd, int destFd, qint64 size) {
 	auto usize = static_cast<size_t>(size);
 
@@ -375,14 +394,14 @@ CategoryFilter LogManager::getFilter(QLatin1StringView category) {
 }
 
 void ThreadLogging::init() {
-	auto logMfd = memfd_create("quickshell:logs", 0);
+	auto logMfd = createAnonFd("quickshell-logs");
 
 	if (logMfd == -1) {
 		qCCritical(logLogging) << "Failed to create memfd for initial log storage"
 		                       << qt_error_string(-1);
 	}
 
-	auto dlogMfd = memfd_create("quickshell:detailedlogs", 0);
+	auto dlogMfd = createAnonFd("quickshell-detailedlogs");
 
 	if (dlogMfd == -1) {
 		qCCritical(logLogging) << "Failed to create memfd for initial detailed log storage"

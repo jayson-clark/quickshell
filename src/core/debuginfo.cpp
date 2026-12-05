@@ -13,7 +13,10 @@
 #include <qscopeguard.h>
 #include <qtversion.h>
 #include <unistd.h>
+#ifdef QS_HAVE_LIBDRM
 #include <xf86drm.h>
+#endif
+#include <qsysinfo.h>
 
 #include "build.hpp"
 
@@ -28,6 +31,9 @@ QString qsVersion() {
 QString qtVersion() { return qVersion() % QStringLiteral(" (built against " QT_VERSION_STR ")"); }
 
 QString gpuInfo() {
+#ifndef QS_HAVE_LIBDRM
+	return "GPU info unavailable (built without libdrm)";
+#else
 	auto deviceCount = drmGetDevices2(0, nullptr, 0);
 	if (deviceCount < 0) return "Failed to get DRM device count: " % QString::number(deviceCount);
 	auto* devices = new drmDevicePtr[deviceCount];
@@ -95,6 +101,7 @@ QString gpuInfo() {
 	}
 
 	return info;
+#endif
 }
 
 QString systemInfo() {
@@ -102,6 +109,8 @@ QString systemInfo() {
 	auto stream = QTextStream(&info);
 
 	stream << gpuInfo() << '\n';
+	stream << "OS: " << QSysInfo::prettyProductName() << " (kernel " << QSysInfo::kernelType() << ' '
+	       << QSysInfo::kernelVersion() << ", " << QSysInfo::currentCpuArchitecture() << ")\n";
 
 	stream << "/etc/os-release:";
 	auto osReleaseFile = QFile("/etc/os-release");
