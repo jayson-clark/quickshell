@@ -1,5 +1,8 @@
 #include <AppKit/AppKit.h>
+#include <qevent.h>
 #include <qguiapplication.h>
+#include <qtimer.h>
+#include <qwindow.h>
 #include <qlist.h>
 #include <qqml.h>
 #include <qstring.h>
@@ -9,6 +12,27 @@
 #include "panel_window.hpp"
 
 namespace {
+
+// Brings normal windows (FloatingWindow) forward when shown. An accessory application is
+// never active on its own, so without this they would open behind the frontmost app.
+class WindowRaiser: public QObject {
+public:
+	bool eventFilter(QObject* watched, QEvent* event) override {
+		if (event->type() == QEvent::Show) {
+			auto* window = qobject_cast<QWindow*>(watched);
+			if (window != nullptr && window->isTopLevel() && window->type() == Qt::Window) {
+				QTimer::singleShot(0, window, [window] {
+					if (window->handle() == nullptr) return;
+					auto* view = (__bridge NSView*) reinterpret_cast<void*>(window->winId()); // NOLINT
+					[NSApp activateIgnoringOtherApps:YES];
+					[view.window makeKeyAndOrderFront:nil];
+				});
+			}
+		}
+
+		return false;
+	}
+};
 
 class MacosPlugin: public QsEnginePlugin {
 	QString name() override { return "macos"; }
@@ -22,6 +46,9 @@ class MacosPlugin: public QsEnginePlugin {
 		if (!qEnvironmentVariableIntValue("QS_MACOS_DOCK_ICON")) {
 			[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 		}
+
+		static WindowRaiser raiser;
+		QGuiApplication::instance()->installEventFilter(&raiser);
 	}
 
 	void registerTypes() override {

@@ -9,6 +9,10 @@
 #include <qsize.h>
 #include <qstring.h>
 
+#ifdef __APPLE__
+#include "macapps.hpp"
+#endif
+
 QPixmap
 IconImageProvider::requestPixmap(const QString& id, QSize* size, const QSize& requestedSize) {
 	QString iconName;
@@ -30,12 +34,24 @@ IconImageProvider::requestPixmap(const QString& id, QSize* size, const QSize& re
 		}
 	}
 
+	auto targetSize = requestedSize.isValid() ? requestedSize : QSize(100, 100);
+	if (targetSize.width() == 0 || targetSize.height() == 0) targetSize = QSize(2, 2);
+
+#ifdef __APPLE__
+	// Application bundles, as used for the icons of macOS desktop entries.
+	if (iconName.startsWith('/') && iconName.endsWith(".app")) {
+		auto pixmap = qs::macapps::fileIcon(iconName, targetSize);
+		if (!pixmap.isNull()) {
+			if (size != nullptr) *size = targetSize;
+			return pixmap;
+		}
+	}
+#endif
+
 	auto icon = QIcon::fromTheme(iconName);
 	if (icon.isNull() && !fallbackName.isEmpty()) icon = QIcon::fromTheme(fallbackName);
 	if (icon.isNull() && !path.isEmpty()) icon = QPixmap(path);
 
-	auto targetSize = requestedSize.isValid() ? requestedSize : QSize(100, 100);
-	if (targetSize.width() == 0 || targetSize.height() == 0) targetSize = QSize(2, 2);
 	auto pixmap = icon.pixmap(targetSize.width(), targetSize.height());
 
 	if (pixmap.isNull()) {

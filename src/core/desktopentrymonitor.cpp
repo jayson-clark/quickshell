@@ -8,6 +8,9 @@
 #include <qtmetamacros.h>
 
 #include "desktopentry.hpp"
+#ifdef __APPLE__
+#include "macapps.hpp"
+#endif
 
 namespace {
 void addPathAndParents(QFileSystemWatcher& watcher, const QString& path) {
@@ -49,6 +52,16 @@ void DesktopEntryMonitor::startMonitoring() {
 		addPathAndParents(this->watcher, path);
 		this->scanAndWatch(path);
 	}
+
+#ifdef __APPLE__
+	// Application folders are watched without descending into the bundles themselves.
+	for (const auto& path: qs::macapps::applicationDirs()) {
+		this->watcher.addPath(path);
+		for (const auto& sub: QDir(path).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+			if (sub.suffix() != "app") this->watcher.addPath(sub.absoluteFilePath());
+		}
+	}
+#endif
 }
 
 void DesktopEntryMonitor::scanAndWatch(const QString& dirPath) {

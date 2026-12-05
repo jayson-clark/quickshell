@@ -22,6 +22,9 @@
 
 #include "../io/processcore.hpp"
 #include "desktopentrymonitor.hpp"
+#ifdef __APPLE__
+#include "macapps.hpp"
+#endif
 #include "logcat.hpp"
 #include "model.hpp"
 #include "qmlglobal.hpp"
@@ -361,6 +364,10 @@ void DesktopEntryScanner::run() {
 
 		this->scanDirectory(QDir(path), QString(), scanResults);
 	}
+
+#ifdef __APPLE__
+	qs::macapps::scan(scanResults);
+#endif
 
 	QMetaObject::invokeMethod(
 	    this->manager,

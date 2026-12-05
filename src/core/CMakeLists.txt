@@ -56,6 +56,12 @@ install_qml_module(quickshell-core)
 
 target_link_libraries(quickshell-core PRIVATE Qt::Quick Qt::QuickPrivate Qt::Widgets quickshell-build)
 
+if (APPLE)
+	target_sources(quickshell-core PRIVATE macapps.mm)
+	set_source_files_properties(macapps.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc" SKIP_PRECOMPILE_HEADERS ON)
+	target_link_libraries(quickshell-core PRIVATE "-framework AppKit")
+endif()
+
 # libdrm is only used for GPU info in debug output, and does not exist on macOS.
 if (NOT APPLE)
 	pkg_check_modules(libdrm REQUIRED IMPORTED_TARGET libdrm)
