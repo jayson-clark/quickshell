@@ -1,9 +1,11 @@
 qt_add_library(quickshell-macos STATIC
+	apps.mm
 	nativewindow.mm
 	panel_window.mm
 	permissions.mm
 	screen.mm
 	shortcut.mm
+	windows.mm
 )
 
 qt_add_qml_module(quickshell-macos
