@@ -82,7 +82,7 @@ private:
 	bool mPressed = false;
 	bool mComplete = false;
 	quint32 mId = 0;
-	void* mRef = nullptr;
+	quint64 mCombo = 0;
 };
 
 } // namespace qs::macos

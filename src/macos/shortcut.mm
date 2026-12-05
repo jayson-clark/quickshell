@@ -18,9 +18,29 @@ QS_LOGGING_CATEGORY(logShortcut, "quickshell.macos.shortcut", QtWarningMsg);
 constexpr OSType SIGNATURE = 'qsht';
 
 // Shortcuts by hotkey id. Hotkey events arrive on the main thread.
-QHash<quint32, GlobalShortcut*>& registry() {
-	static QHash<quint32, GlobalShortcut*> shortcuts; // NOLINT
-	return shortcuts;
+// One system registration per key combination, shared by every GlobalShortcut using it.
+// The system refuses a second registration of a combination even within one process,
+// and on reload the new generation's shortcuts register before the old ones go away.
+// Presses go to the most recent user, so the new generation takes over at once.
+struct Binding {
+	EventHotKeyRef ref = nullptr;
+	quint32 id = 0;
+	QList<GlobalShortcut*> users;
+};
+
+QHash<quint64, Binding>& bindings() {
+	static QHash<quint64, Binding> bindings; // NOLINT
+	return bindings;
+}
+
+// Binding id to combination.
+QHash<quint32, quint64>& combos() {
+	static QHash<quint32, quint64> combos; // NOLINT
+	return combos;
+}
+
+quint64 comboKey(quint32 keyCode, quint32 modifiers) {
+	return (static_cast<quint64>(modifiers) << 32) | keyCode;
 }
 
 OSStatus onHotKeyEvent(EventHandlerCallRef /*next*/, EventRef event, void* /*data*/) {
@@ -36,8 +56,12 @@ OSStatus onHotKeyEvent(EventHandlerCallRef /*next*/, EventRef event, void* /*dat
 	);
 	if (status != noErr || hotKey.signature != SIGNATURE) return eventNotHandledErr;
 
-	if (auto* shortcut = registry().value(hotKey.id)) {
-		shortcut->dispatch(GetEventKind(event) == kEventHotKeyPressed);
+	auto combo = combos().find(hotKey.id);
+	if (combo == combos().end()) return eventNotHandledErr;
+
+	auto binding = bindings().find(*combo);
+	if (binding != bindings().end() && !binding->users.isEmpty()) {
+		binding->users.last()->dispatch(GetEventKind(event) == kEventHotKeyPressed);
 		return noErr;
 	}
 
@@ -219,10 +243,17 @@ void GlobalShortcut::dispatch(bool pressed) {
 void GlobalShortcut::unregister() {
 	if (this->mId == 0) return;
 
-	UnregisterEventHotKey(static_cast<EventHotKeyRef>(this->mRef));
-	registry().remove(this->mId);
+	auto binding = bindings().find(this->mCombo);
+	if (binding != bindings().end()) {
+		binding->users.removeOne(this);
+		if (binding->users.isEmpty()) {
+			UnregisterEventHotKey(binding->ref);
+			combos().remove(binding->id);
+			bindings().erase(binding);
+		}
+	}
 	this->mId = 0;
-	this->mRef = nullptr;
+	this->mCombo = 0;
 
 	if (this->mPressed) this->dispatch(false);
 	emit this->activeChanged();
@@ -239,30 +270,41 @@ void GlobalShortcut::update() {
 		return;
 	}
 
-	ensureHandler();
+	auto combo = comboKey(parsed->keyCode, parsed->modifiers);
+	auto binding = bindings().find(combo);
 
-	static quint32 nextId = 1;
-	auto id = nextId++;
+	if (binding == bindings().end()) {
+		ensureHandler();
 
-	EventHotKeyRef ref = nullptr;
-	auto status = RegisterEventHotKey(
-	    parsed->keyCode,
-	    parsed->modifiers,
-	    EventHotKeyID {.signature = SIGNATURE, .id = id},
-	    GetApplicationEventTarget(),
-	    0,
-	    &ref
-	);
+		static quint32 nextId = 1;
+		auto id = nextId++;
 
-	if (status != noErr) {
-		qCWarning(logShortcut) << "Could not register shortcut" << this->mSequence
-		                       << "(it may be taken by another application), status" << status;
-		return;
+		EventHotKeyRef ref = nullptr;
+		auto status = RegisterEventHotKey(
+		    parsed->keyCode,
+		    parsed->modifiers,
+		    EventHotKeyID {.signature = SIGNATURE, .id = id},
+		    GetApplicationEventTarget(),
+		    0,
+		    &ref
+		);
+
+		if (status != noErr) {
+			qCWarning(logShortcut) << "Could not register shortcut" << this->mSequence
+			                       << "(it may be taken by another application), status" << status;
+			return;
+		}
+
+		binding = bindings().insert(combo, Binding {.ref = ref, .id = id, .users = {}});
+		combos().insert(id, combo);
+	} else if (!binding->users.isEmpty() && binding->users.last()->isPressed()) {
+		// The previous receiver would never see the release.
+		binding->users.last()->dispatch(false);
 	}
 
-	this->mId = id;
-	this->mRef = ref;
-	registry().insert(id, this);
+	binding->users.append(this);
+	this->mId = binding->id;
+	this->mCombo = combo;
 	emit this->activeChanged();
 }
 
