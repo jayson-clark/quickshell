@@ -2,8 +2,12 @@
 
 #include <AppKit/AppKit.h>
 #include <CoreGraphics/CoreGraphics.h>
+#include <array>
 #include <qguiapplication.h>
+#include <qlist.h>
 #include <qscreen.h>
+#include <qset.h>
+#include <qtimer.h>
 
 namespace qs::macos {
 
@@ -33,6 +37,123 @@ private:
 	}
 };
 
+// Tells which screens the menu bar is on. macOS sends nothing when an auto-hiding menu bar
+// shows or hides, but the Window Server's menu bar window (one per screen) sits just above
+// its screen and off screen while hidden, and slides down onto it when shown. So its frame
+// is polled, while any MacScreen exists.
+class MenuBarWatcher: public QObject {
+	Q_OBJECT;
+
+public:
+	static MenuBarWatcher* instance() {
+		static auto* watcher = new MenuBarWatcher(); // NOLINT
+		return watcher;
+	}
+
+	void ref() {
+		if (this->refs++ != 0) return;
+		this->poll();
+		this->timer.start();
+	}
+
+	void unref() {
+		if (--this->refs == 0) this->timer.stop();
+	}
+
+	[[nodiscard]] bool shown(quint32 displayId) const { return this->mShown.contains(displayId); }
+
+signals:
+	void changed();
+
+private:
+	MenuBarWatcher() {
+		this->timer.setInterval(50);
+		QObject::connect(&this->timer, &QTimer::timeout, this, &MenuBarWatcher::poll);
+	}
+
+	// Window titles need screen recording access, so the menu bar windows are found by
+	// their owner and level instead.
+	void findWindows() {
+		this->windows.clear();
+		auto* all = static_cast<NSArray*>(
+		    CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID))
+		);
+		auto level = CGWindowLevelForKey(kCGMainMenuWindowLevelKey);
+
+		for (NSDictionary* window in all) {
+			if ([window[(id) kCGWindowLayer] intValue] != level) continue;
+			if (![window[(id) kCGWindowOwnerName] isEqualToString:@"Window Server"]) continue;
+			this->windows.append([window[(id) kCGWindowNumber] unsignedIntValue]);
+		}
+	}
+
+	NSArray* describeWindows() {
+		if (this->windows.isEmpty()) return @[];
+
+		QList<const void*> ids;
+		for (auto number: this->windows) {
+			ids.append(reinterpret_cast<const void*>(static_cast<uintptr_t>(number)));
+		}
+
+		auto* array = CFArrayCreate(nullptr, ids.data(), static_cast<CFIndex>(ids.size()), nullptr);
+		auto* list = static_cast<NSArray*>(CFBridgingRelease(CGWindowListCreateDescriptionFromArray(array)));
+		CFRelease(array);
+		return list ?: @[];
+	}
+
+	void poll() {
+		auto* list = this->describeWindows();
+
+		// Windows come and go with displays. Looking again is costlier, so when there are
+		// none to find it is done only every few seconds.
+		auto stale = this->windows.isEmpty() || list.count != static_cast<NSUInteger>(this->windows.size());
+		if (stale && this->sinceSearch++ >= 0) {
+			this->findWindows();
+			list = this->describeWindows();
+			this->sinceSearch = this->windows.isEmpty() ? -40 : 0;
+		}
+
+		std::array<CGDirectDisplayID, 32> displays {};
+		uint32_t displayCount = 0;
+		CGGetActiveDisplayList(displays.size(), displays.data(), &displayCount);
+
+		QSet<quint32> shown;
+		for (NSDictionary* window in list) {
+			if (![window[(id) kCGWindowIsOnscreen] boolValue]) continue;
+
+			CGRect bounds;
+			if (!CGRectMakeWithDictionaryRepresentation(
+			        (__bridge CFDictionaryRef) window[(id) kCGWindowBounds],
+			        &bounds
+			    ))
+			{
+				continue;
+			}
+
+			for (uint32_t i = 0; i != displayCount; i++) {
+				auto display = CGDisplayBounds(displays[i]);
+				auto midX = CGRectGetMidX(bounds);
+				if (midX < CGRectGetMinX(display) || midX >= CGRectGetMaxX(display)) continue;
+				// Hidden, the window ends at the top edge of its screen.
+				if (CGRectGetMinY(bounds) < CGRectGetMinY(display) - bounds.size.height - 1) continue;
+				if (CGRectGetMaxY(bounds) <= CGRectGetMinY(display) + 0.5) continue;
+				shown.insert(displays[i]);
+			}
+		}
+
+		if (shown != this->mShown) {
+			this->mShown = shown;
+			emit this->changed();
+		}
+	}
+
+	QTimer timer;
+	qint32 refs = 0;
+	qint32 sinceSearch = 0;
+	QList<CGWindowID> windows;
+	QSet<quint32> mShown;
+};
+
 NSScreen* findNSScreen(QScreen* screen) {
 	if (screen == nullptr) return nil;
 
@@ -59,6 +180,19 @@ NSScreen* findNSScreen(QScreen* screen) {
 
 MacScreen::MacScreen(QObject* parent): QObject(parent) {
 	QObject::connect(ScreenWatcher::instance(), &ScreenWatcher::changed, this, &MacScreen::update);
+
+	auto* menuBar = MenuBarWatcher::instance();
+	QObject::connect(menuBar, &MenuBarWatcher::changed, this, &MacScreen::updateMenuBar);
+	menuBar->ref();
+}
+
+MacScreen::~MacScreen() { MenuBarWatcher::instance()->unref(); }
+
+void MacScreen::updateMenuBar() {
+	auto shown = this->mDisplayId != 0 && MenuBarWatcher::instance()->shown(this->mDisplayId);
+	if (shown == this->mMenuBarShown) return;
+	this->mMenuBarShown = shown;
+	emit this->menuBarShownChanged();
 }
 
 void MacScreen::setScreen(QuickshellScreenInfo* screen) {
@@ -134,6 +268,7 @@ void MacScreen::update() {
 	this->mVisibleArea = visibleArea;
 
 	if (changed) emit this->infoChanged();
+	this->updateMenuBar();
 }
 
 } // namespace qs::macos

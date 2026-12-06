@@ -42,11 +42,19 @@ class MacScreen: public QObject {
 	Q_PROPERTY(qreal menuBarHeight READ menuBarHeight NOTIFY infoChanged);
 	/// The area not covered by the menu bar and Dock, as used for standard windows.
 	Q_PROPERTY(QRectF visibleArea READ visibleArea NOTIFY infoChanged);
+	/// If the menu bar is on this screen right now, even partly while it slides in or out.
+	/// Always true when the menu bar does not auto-hide.
+	///
+	/// macOS does not announce the menu bar showing, so while any MacScreen exists its
+	/// position is checked a few times a second.
+	Q_PROPERTY(bool menuBarShown READ menuBarShown NOTIFY menuBarShownChanged);
 	// clang-format on
 	QML_ELEMENT;
 
 public:
 	explicit MacScreen(QObject* parent = nullptr);
+	~MacScreen() override;
+	Q_DISABLE_COPY_MOVE(MacScreen);
 
 	[[nodiscard]] QuickshellScreenInfo* screen() const { return this->mScreen; }
 	void setScreen(QuickshellScreenInfo* screen);
@@ -58,13 +66,16 @@ public:
 	[[nodiscard]] QRectF notch() const { return this->mNotch; }
 	[[nodiscard]] qreal menuBarHeight() const { return this->mMenuBarHeight; }
 	[[nodiscard]] QRectF visibleArea() const { return this->mVisibleArea; }
+	[[nodiscard]] bool menuBarShown() const { return this->mMenuBarShown; }
 
 signals:
 	void screenChanged();
 	void infoChanged();
+	void menuBarShownChanged();
 
 private slots:
 	void update();
+	void updateMenuBar();
 
 private:
 	QPointer<QuickshellScreenInfo> mScreen;
@@ -74,6 +85,7 @@ private:
 	QRectF mNotch;
 	qreal mMenuBarHeight = 0;
 	QRectF mVisibleArea;
+	bool mMenuBarShown = false;
 };
 
 } // namespace qs::macos

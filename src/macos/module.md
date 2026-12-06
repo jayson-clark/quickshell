@@ -26,7 +26,7 @@ window options (@@MacPanel), and for system services:
 |---|---|---|
 | @@MacPanel | layers and keyboard focus of panels | |
 | @@GlobalShortcut | system-wide keyboard shortcuts | |
-| @@MacScreen | notch, menu bar height, display UUID | |
+| @@MacScreen | notch, menu bar height and whether it is shown, display UUID | |
 | @@MacPermissions | privacy permission state and requests | |
 | @@MacApps | running applications, frontmost application | |
 | @@MacWindows | windows of other applications | accessibility for instant updates |
