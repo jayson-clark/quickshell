@@ -38,8 +38,9 @@ IconImageProvider::requestPixmap(const QString& id, QSize* size, const QSize& re
 	if (targetSize.width() == 0 || targetSize.height() == 0) targetSize = QSize(2, 2);
 
 #ifdef __APPLE__
-	// Application bundles, as used for the icons of macOS desktop entries.
-	if (iconName.startsWith('/') && iconName.endsWith(".app")) {
+	// Files, folders and application bundles (the icons of macOS desktop entries)
+	// get the icon Finder shows for them.
+	if (iconName.startsWith('/')) {
 		auto pixmap = qs::macapps::fileIcon(iconName, targetSize);
 		if (!pixmap.isNull()) {
 			if (size != nullptr) *size = targetSize;
