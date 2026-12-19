@@ -5,6 +5,7 @@
 #include <qcontainerfwd.h>
 #include <qcoreapplication.h>
 #include <qdir.h>
+#include <qfileinfo.h>
 #include <qguiapplication.h>
 #include <qicon.h>
 #include <qjsengine.h>
@@ -335,7 +336,17 @@ QString QuickshellGlobal::iconPath(const QString& icon) {
 }
 
 QString QuickshellGlobal::iconPath(const QString& icon, bool check) {
-	if (check && QIcon::fromTheme(icon).isNull()) return "";
+	if (check) {
+#ifdef __APPLE__
+		// The icon provider gives absolute paths (application bundles, files) their Finder icon,
+		// so they exist when the path does, not when the icon theme has them.
+		auto exists = icon.startsWith('/') ? QFileInfo::exists(icon) : !QIcon::fromTheme(icon).isNull();
+#else
+		auto exists = !QIcon::fromTheme(icon).isNull();
+#endif
+		if (!exists) return "";
+	}
+
 	return IconImageProvider::requestString(icon);
 }
 
