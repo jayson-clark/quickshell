@@ -45,6 +45,8 @@
   withCrashReporter ? true,
   withJemalloc ? true, # masks heap fragmentation
   withQtSvg ? true,
+  # WebP/TIFF/... decoders. macOS Now Playing artwork from browsers is usually WebP.
+  withQtImageFormats ? stdenv.hostPlatform.isDarwin,
   withWayland ? true,
   withX11 ? true,
   withPipewire ? true,
@@ -67,7 +69,9 @@
   useI3 = linuxOnly withI3;
   useNetworkManager = linuxOnly withNetworkManager;
 
-  qtModules = [ qt6.qtbase qt6.qtdeclarative ] ++ lib.optional withQtSvg qt6.qtsvg;
+  qtModules = [ qt6.qtbase qt6.qtdeclarative ]
+    ++ lib.optional withQtSvg qt6.qtsvg
+    ++ lib.optional withQtImageFormats qt6.qtimageformats;
 
   unwrapped = stdenv.mkDerivation {
     pname = "quickshell${lib.optionalString debug "-debug"}";
