@@ -145,8 +145,21 @@ void MacMedia::handleLine(const QByteArray& line) {
 	if (type == "artwork") {
 		auto image = QImage::fromData(QByteArray::fromBase64(object.value("data").toString().toLatin1()));
 		this->mArtwork.image = image;
-		this->mArtworkId = object.value("id").toString();
 		this->mArtwork.imageChanged();
+
+		// Artwork that can't be decoded (e.g. a format without an image plugin) counts as none,
+		// so artUrl doesn't point at an image the provider can't serve.
+		if (image.isNull()) {
+			qCWarning(logMedia) << "Could not decode Now Playing artwork; is qtimageformats installed?";
+			this->mArtworkId.clear();
+			if (this->mHasArt) {
+				this->mHasArt = false;
+				emit this->artUrlChanged();
+			}
+			return;
+		}
+
+		this->mArtworkId = object.value("id").toString();
 		if (this->mHasArt) emit this->artUrlChanged();
 		return;
 	}
